@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Last One Standing: The Text Battle</title>
+    <style>
+        /* **************************************************** */
+        /* CSS Responsive Design (ปรับปรุงสำหรับมือถือ) */
+        /* **************************************************** */
+        :root {
+            --primary-color: #ff5722; /* สีส้มเข้ม (Survival) */
+            --secondary-color: #4caf50; /* สีเขียว (Health) */
+            --textbox-bg: #e0e0e0;
+            --dialogue-text-color: #212121;
+            --choice-button-bg: #ff8a65;
+            --choice-button-hover: #e64a19;
+            --stat-bg: rgba(0, 0, 0, 0.8);
+            --stat-color: #fff;
+        }
+
+        body {
+            font-family: 'Sukhumvit Set', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #37474f; /* พื้นหลังสีเข้ม */
+            color: var(--dialogue-text-color);
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        #game-container {
+            width: 95vw; 
+            max-width: 800px; /* ลด Max Width เล็กน้อย */
+            height: 95vh; 
+            max-height: 600px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border-radius: 15px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            background-color: #fff;
+            position: relative;
+            border: 5px solid var(--primary-color);
+        }
+
+        /* **************************************************** */
+        /* STATS BAR (HP & Ammo) */
+        /* **************************************************** */
+        #stats-bar {
+            position: absolute;
+            top: 0;
+            width: 100%;
+            background-color: var(--stat-bg);
+            color: var(--stat-color);
+            display: flex;
+            justify-content: space-around;
+            padding: 8px 0;
+            font-size: 3.5vw;
+            z-index: 20;
+        }
+        
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .stat-item span { font-weight: bold; }
+        
+        /* **************************************************** */
+        /* SCENE IMAGE */
+        /* **************************************************** */
+        #scene-image {
+            width: 100%;
+            height: 70%; 
+            background-size: cover;
+            background-position: center;
+            flex-shrink: 0;
+            position: relative;
+            /* ภาพตัวละคร (ศัตรู) จะแสดงบนนี้ */
+        }
+        
+        .enemy-sprite {
+            height: 70%; 
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            transition: opacity 0.5s;
+            opacity: 0; 
+            max-width: 50%; 
+            object-fit: contain; 
+            z-index: 5;
+        }
+
+        /* **************************************************** */
+        /* TEXT BOX & CHOICES */
+        /* **************************************************** */
+        #textbox {
+            height: 30%; 
+            padding: 10px 15px;
+            background-color: var(--textbox-bg);
+            border-top: 5px solid var(--primary-color);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        #dialogue-text {
+            font-size: 3.5vw;
+            line-height: 1.5;
+            min-height: 50px;
+            margin-top: 5px;
+            cursor: default; /* เปลี่ยนเป็น default เพื่อไม่ให้ดูเหมือนคลิกได้ */
+            z-index: 10;
+            flex-grow: 1;
+            overflow-y: auto; /* ให้เลื่อนดูข้อความยาวๆ ได้ */
+        }
+
+        #choices-container {
+            display: flex;
+            flex-direction: column; 
+            justify-content: center;
+            gap: 8px;
+            padding-top: 5px;
+            z-index: 10;
+        }
+
+        .choice-button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--choice-button-bg);
+            color: white;
+            font-size: 3.5vw;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            box-shadow: 0 3px var(--choice-button-hover);
+        }
+        
+        .next-button { /* สไตล์สำหรับปุ่มต่อไป */
+            padding: 10px 15px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--secondary-color);
+            color: white;
+            font-size: 3.5vw;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            box-shadow: 0 3px #388e3c;
+            align-self: flex-end; /* จัดปุ่มไปทางขวา */
+            margin-top: 5px;
+        }
+
+        /* **************************************************** */
+        /* START/END SCREEN */
+        /* **************************************************** */
+        .overlay {
+            position: absolute;
+            width: 100%; 
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9); 
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            z-index: 30; 
+            padding: 10px;
+            box-sizing: border-box;
+            color: white;
+        }
+        .overlay h1 { 
+            font-size: 6vw; 
+            margin-bottom: 10px; 
+            color: var(--primary-color); 
+        }
+        .overlay p { 
+            font-size: 3.5vw; 
+            max-width: 90%; 
+            margin-bottom: 15px;
+        }
+        .start-button, .restart-button {
+            margin-top: 15px;
+            padding: 15px 30px;
+            font-size: 4.5vw;
+            background-color: var(--secondary-color);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            color: white;
+            box-shadow: 0 4px #388e3c;
+        }
+        .defeat-screen {
+            background-color: rgba(183, 28, 28, 0.9); /* แดงเข้ม */
+        }
+
+        /* **************************************************** */
+        /* MEDIA QUERY: ปรับสำหรับหน้าจอใหญ่ (คอมพิวเตอร์) */
+        /* **************************************************** */
+        @media (min-width: 768px) {
+            #stats-bar {
+                font-size: 1.2em;
+            }
+            #dialogue-text {
+                font-size: 1.3em;
+            }
+            .choice-button {
+                font-size: 1.1em;
+                min-width: 200px;
+            }
+            .next-button {
+                font-size: 1.2em;
+            }
+            .overlay h1 {
+                font-size: 3em;
+            }
+            .overlay p {
+                font-size: 1.2em;
+            }
+            .start-button, .restart-button {
+                font-size: 1.5em;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    
+    <div id="stats-bar" style="display:none;">
+        <div class="stat-item">❤️ HP: <span id="hp-value">100</span></div>
+        <div class="stat-item">🔫 AMMO: <span id="ammo-value">0</span></div>
+        <div class="stat-item">👥 ENEMIES LEFT: <span id="enemies-left-value">50</span></div>
+    </div> 
+
+    <div id="scene-image">
+        <img id="enemy-sprite" class="enemy-sprite" 
+            src="https://via.placeholder.com/250x400/b71c1c/fff?text=Enemy+Bot" alt="ศัตรู">
+    </div>
+    
+    <div id="textbox">
+        <div id="dialogue-text"></div>
+        <div id="choices-container"></div>
+        <div id="action-container" style="display:flex; justify-content: flex-end;"></div> 
+    </div>
+
+    <div id="start-screen" class="overlay">
+        <h1>LAST ONE STANDING: TEXT BATTLE 🔫</h1>
+        <p>คุณถูกส่งมายังสนามรบ เป้าหมายคือเอาชีวิตรอดเป็นคนสุดท้าย! คุณต้องบริหารทรัพยากร (HP และกระสุน) และตัดสินใจให้ถูกเพื่อชนะ</p>
+        <p>⚡ **กลไก:** ใช้ปุ่ม **"ต่อไป ➡️"** หรือ **ปุ่มตัวเลือก** เพื่อเดินเรื่อง</p>
+        <button id="start-button" class="start-button">เริ่มโดดร่ม 🪂</button>
+    </div>
+
+</div>
+
+<script>
+    let playerStats = {
+        hp: 100,
+        ammo: 0,
+        enemiesLeft: 50
+    };
+
+    const hpValue = document.getElementById('hp-value');
+    const ammoValue = document.getElementById('ammo-value');
+    const enemiesLeftValue = document.getElementById('enemies-left-value');
+    const statsBar = document.getElementById('stats-bar');
+
+    const sceneImage = document.getElementById('scene-image');
+    const dialogueText = document.getElementById('dialogue-text');
+    const choicesContainer = document.getElementById('choices-container');
+    const actionContainer = document.getElementById('action-container'); // NEW: สำหรับปุ่มต่อไป
+    const startScreen = document.getElementById('start-screen');
+    const enemySprite = document.getElementById('enemy-sprite');
+    
+    // **********************************************
+    // เนื้อเรื่อง (Storyline - Fictional)
+    // **********************************************
+    const story = [
+        ['scene', 'url("https://via.placeholder.com/800x400/424242/fff?text=Flying+Over+The+Zone")', ''],
+        ['dialogue', 'ผู้บรรยาย', 'เครื่องบินกำลังบินอยู่เหนือสนามรบ... เตรียมพร้อมโดดร่ม!'],
+        ['dialogue', 'ผู้บรรยาย', 'คุณเล็งไปที่ "โรงเรียนร้าง" เพราะมีของดีซ่อนอยู่'],
+        ['choice', null, 'ตัดสินใจโดดร่มเลยไหม?'],
+        ['choice-1', 'ใช่! พุ่งลงไปเลย!', 'Loot_School'],
+        ['choice-2', 'รอก่อน... ไปลงที่ขอบวงดีกว่า', 'Loot_Edge'],
+
+        // --- ROUTE: Loot_School (โรงเรียนร้าง) ---
+        ['label', 'Loot_School', ''],
+        ['scene', 'url("https://via.placeholder.com/800x400/616161/fff?text=Abandoned+School+Roof")', ''],
+        ['dialogue', 'ผู้บรรยาย', 'คุณลงจอดอย่างรวดเร็วที่หลังคาโรงเรียนร้าง คุณค้นพบ...'],
+        ['action', null, 'พบปืนไรเฟิล AR และกระสุน 20 นัด!'],
+        ['resource', 'ammo', '+20'],
+        ['dialogue', 'ผู้บรรยาย', 'คุณลงมาที่ชั้นล่าง และได้ยินเสียงฝีเท้าจากห้องเรียนข้างๆ!'],
+        ['jump', 'Encounter_1', ''],
+        
+        // --- ROUTE: Loot_Edge (ขอบวง) ---
+        ['label', 'Loot_Edge', ''],
+        ['scene', 'url("https://via.placeholder.com/800x400/78909c/fff?text=Forest+Edge+Looting")', ''],
+        ['dialogue', 'ผู้บรรยาย', 'คุณลงจอดช้าๆ ที่ขอบป่า คุณค้นพบ...'],
+        ['action', null, 'พบยาพยาบาล (Medkit) 1 กล่อง และเครื่องดื่มชูกำลัง 1 กระป๋อง'],
+        ['resource', 'hp', '+10'],
+        ['dialogue', 'ผู้บรรยาย', 'คุณเดินเข้าใกล้พื้นที่เปิด และเห็น Bot ศัตรูกำลังเดินต้วมเตี้ยมอยู่!'],
+        ['jump', 'Encounter_1', ''],
+
+        // --- ENCOUNTER 1: สู้กับ Bot 1 ตัว ---
+        ['label', 'Encounter_1', ''],
+        ['show-enemy', null, ''],
+        ['dialogue', 'ผู้บรรยาย', 'ศัตรู (Bot) 1 ตัวอยู่ห่างจากคุณ 10 เมตร!'],
+        ['choice', null, 'คุณจะจัดการอย่างไร? (คุณมีกระสุน ' + playerStats.ammo + ' นัด)'],
+        ['choice-1', 'ยิงทันที! (ใช้กระสุน 5 นัด)', 'Battle_Shoot'],
+        ['choice-2', 'ซ่อนตัวและรอให้มันผ่านไป', 'Battle_Hide'],
+        ['choice-3', 'ถอยหนีไปหาโซนที่ปลอดภัย', 'Battle_Run'],
+
+        // --- BATTLE ROUTE: ยิงทันที ---
+        ['label', 'Battle_Shoot', ''],
+        ['hide-enemy', null, ''],
+        ['check', 'ammo', 5, 'Shoot_Success', 'Shoot_Fail'],
+        
+        ['label', 'Shoot_Success', ''],
+        ['action', null, 'คุณยิงโดนหัวศัตรู! (Headshot)'],
+        ['resource', 'ammo', '-5'],
+        ['resource', 'enemiesLeft', '-1'],
+        ['dialogue', 'ผู้บรรยาย', 'ศัตรูโดนเก็บ! คุณได้รับปืนพกและกระสุนเพิ่ม!'],
+        ['resource', 'ammo', '+10'],
+        ['jump', 'Safe_Zone_Move', ''],
+
+        ['label', 'Shoot_Fail', ''],
+        ['action', null, 'กระสุนไม่พอ! ศัตรูยิงสวนมา!'],
+        ['dialogue', 'ผู้บรรยาย', 'คุณโดนยิง!'],
+        ['resource', 'hp', '-20'],
+        ['jump', 'Safe_Zone_Move', ''],
+        
+        // --- BATTLE ROUTE: ซ่อนตัว ---
+        ['label', 'Battle_Hide', ''],
+        ['hide-enemy', null, ''],
+        ['action', null, 'คุณซ่อนตัวหลังกล่องอย่างเงียบๆ'],
+        ['dialogue', 'ผู้บรรยาย', 'ศัตรูเดินผ่านไปโดยไม่รู้ตัว โชคดีที่รอด!'],
+        ['jump', 'Safe_Zone_Move', ''],
+        
+        // --- BATTLE ROUTE: ถอยหนี ---
+        ['label', 'Battle_Run', ''],
+        ['hide-enemy', null, ''],
+        ['action', null, 'คุณวิ่งหนีอย่างรวดเร็ว แต่สะดุดล้ม!'],
+        ['dialogue', 'ผู้บรรยาย', 'คุณได้รับบาดเจ็บเล็กน้อยระหว่างวิ่งหนี'],
+        ['resource', 'hp', '-5'],
+        ['jump', 'Safe_Zone_Move', ''],
+        
+        // --- SCENE 3: เข้าสู่โซนปลอดภัย ---
+        ['label', 'Safe_Zone_Move', ''],
+        ['check', 'hp', 1, 'Safe_Zone_Heal', 'Defeat'], // เช็ค HP ก่อนเดินต่อ
+        ['scene', 'url("https://via.placeholder.com/800x400/4db6ac/333?text=Safe+Zone+Campsite")', ''],
+        ['dialogue', 'ผู้บรรยาย', 'คุณเข้าสู่โซนปลอดภัยได้สำเร็จ! คุณสามารถพักและรักษาตัว'],
+        ['action', null, 'คุณมี HP ' + playerStats.hp + ''],
+        ['choice', null, 'คุณจะรักษาตัวเองไหม?'],
+        ['choice-1', 'ใช้ Medkit รักษาจนเต็ม (ถ้ามี)', 'Heal_Full'],
+        ['choice-2', 'เดินหน้าต่อเลย', 'Next_Encounter'],
+        
+        ['label', 'Heal_Full', ''],
+        ['resource', 'hp', '+100'], // สมมติว่ารักษาเต็ม
+        ['dialogue', 'ผู้บรรยาย', 'คุณรู้สึกดีขึ้นมาก! พลังชีวิตเต็มแล้ว!'],
+        ['jump', 'Next_Encounter', ''],
+
+        ['label', 'Next_Encounter', ''],
+        ['dialogue', 'ผู้บรรยาย', 'ขณะที่คุณกำลังสำรวจต่อ สัญญาณเตือนภัยดังขึ้น! มีผู้เล่นจริงเข้าใกล้!'],
+        ['dialogue', 'ผู้บรรยาย', 'นี่คือจุดจบของเรื่องราวทดลองนี้!'],
+        ['jump', 'Victory', ''] // จบเรื่องราวทดลอง
+
+    ];
+
+    let currentStep = 0;
+
+    function updateStatsDisplay() {
+        hpValue.textContent = playerStats.hp;
+        ammoValue.textContent = playerStats.ammo;
+        enemiesLeftValue.textContent = playerStats.enemiesLeft;
+        statsBar.style.display = 'flex';
+    }
+
+    function showEnemy(show = true) {
+        enemySprite.style.opacity = show ? 1 : 0;
+    }
+
+    // **********************************************
+    // NEW FUNCTION: Show Dialogue with Next Button
+    // **********************************************
+    function showDialogue(text) {
+        dialogueText.textContent = text;
+        choicesContainer.innerHTML = '';
+        actionContainer.innerHTML = ''; // เคลียร์ปุ่มเก่า
+
+        // ถ้าไม่ใช่โหมดตัวเลือก ให้แสดงปุ่ม "ต่อไป"
+        if (story[currentStep] && story[currentStep][0] !== 'choice') {
+            const nextBtn = document.createElement('button');
+            nextBtn.textContent = 'ต่อไป ➡️';
+            nextBtn.className = 'next-button';
+            nextBtn.addEventListener('click', nextStep);
+            actionContainer.appendChild(nextBtn);
+        }
+    }
+    
+    function showEndScreen(message, isVictory = false) {
+        const endScreen = document.createElement('div');
+        endScreen.className = 'overlay ' + (isVictory ? '' : 'defeat-screen');
+        endScreen.innerHTML = `
+            <h1>${isVictory ? '👑 VICTORY ROYALE!' : '💀 YOU ARE DEFEATED!'}</h1>
+            <p>${message}</p>
+            <p>HP คงเหลือ: ${playerStats.hp} | กระสุน: ${playerStats.ammo} | ศัตรูเหลือ: ${playerStats.enemiesLeft}</p>
+            <button class="restart-button">เล่นใหม่</button>
+        `;
+        gameContainer.appendChild(endScreen);
+        
+        endScreen.querySelector('.restart-button').addEventListener('click', () => {
+            window.location.reload(); // รีเฟรชหน้าเพื่อเริ่มใหม่
+        });
+    }
+
+    function nextStep(label = null) {
+        // ล้างปุ่มต่อไปก่อนดำเนินการต่อ
+        actionContainer.innerHTML = ''; 
+        
+        if (playerStats.hp <= 0) {
+            showEndScreen('พลังชีวิตคุณหมดลงแล้ว! คุณถูก Knock Out!', false);
+            return;
+        }
+        
+        if (label) {
+            if (label === 'Victory') {
+                showEndScreen('ยินดีด้วย! คุณเอาชนะเรื่องราวทดลองนี้ได้! (เกมจริงต้องชนะ 50 คน)', true);
+                return;
+            }
+            if (label === 'Defeat') {
+                showEndScreen('คุณถูกเก็บระหว่างทางเพราะ HP หมดลง!', false);
+                return;
+            }
+            
+            const index = story.findIndex(item => item[0] === 'label' && item[1] === label);
+            if (index !== -1) {
+                currentStep = index;
+            }
+        }
+        
+        if (currentStep >= story.length) {
+            showEndScreen('จบเรื่องราวทดลอง!', true); 
+            return; 
+        }
+
+        const [type, char, text, value] = story[currentStep];
+
+        choicesContainer.innerHTML = '';
+        
+        switch (type) {
+            case 'scene':
+                sceneImage.style.backgroundImage = text;
+                showDialogue(`--- ฉาก: ${char} ---`);
+                currentStep++;
+                break;
+
+            case 'dialogue':
+                showDialogue(`**${char}:** ${text}`);
+                currentStep++;
+                break;
+            
+            case 'action':
+                showDialogue(`--- ${text} ---`);
+                currentStep++;
+                break;
+                
+            case 'show-enemy':
+                showEnemy(true);
+                currentStep++;
+                nextStep(); 
+                break;
+            case 'hide-enemy':
+                showEnemy(false);
+                currentStep++;
+                nextStep(); 
+                break;
+                
+            case 'resource':
+                if (char === 'hp') {
+                    playerStats.hp += parseInt(text);
+                    if (playerStats.hp > 100) playerStats.hp = 100;
+                } else if (char === 'ammo') {
+                    playerStats.ammo += parseInt(text);
+                } else if (char === 'enemiesLeft') {
+                    playerStats.enemiesLeft += parseInt(text);
+                }
+                updateStatsDisplay();
+                currentStep++;
+                nextStep(); 
+                break;
+            
+            case 'check':
+                currentStep++;
+                const stat = char;
+                const required = parseInt(text);
+                const passLabel = value;
+                const failLabel = story[currentStep][3]; 
+                
+                if (playerStats[stat] >= required) {
+                    nextStep(passLabel);
+                } else {
+                    nextStep(failLabel);
+                }
+                break;
+            
+            case 'jump':
+                currentStep++;
+                nextStep(char); 
+                break;
+                
+            case 'choice':
+                const choices = [];
+                let i = currentStep + 1;
+                while (story[i] && story[i][0].startsWith('choice')) {
+                    choices.push(story[i]);
+                    i++;
+                }
+
+                showDialogue(text);
+                
+                // ไม่ต้องสร้างปุ่มต่อไป แต่สร้างปุ่มตัวเลือกแทน
+                choices.forEach(c => {
+                    const btn = createChoiceButton(c[1], () => { 
+                        currentStep += choices.length + 1; 
+                        nextStep(c[2]); 
+                    });
+                    choicesContainer.appendChild(btn);
+                });
+                break;
+
+            case 'label':
+                currentStep++;
+                nextStep();
+                break;
+                
+            default:
+                currentStep++;
+                nextStep();
+                break;
+        }
+    }
+
+    function createChoiceButton(text, onClickHandler) {
+        const button = document.createElement('button');
+        button.textContent = text;
+        button.className = 'choice-button';
+        button.addEventListener('click', onClickHandler);
+        return button;
+    }
+
+    document.getElementById('start-button').addEventListener('click', () => {
+        startScreen.style.display = 'none';
+        playerStats = { hp: 100, ammo: 0, enemiesLeft: 50 }; // Reset stats
+        updateStatsDisplay();
+        nextStep();
+    });
+</script>
+
+</body>
+</html>
